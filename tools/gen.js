@@ -17,7 +17,9 @@ const strip = (w) => { const c = [], e = (x) => w.endsWith(x), n = w.length, d =
 const isProper = (w) => PROPER.has(w) && !strip(w);
 const webList = new Set(fs.readFileSync(__dirname + '/freq.txt', 'utf8').split('\n').slice(0, 6000));
 // subtitle-list words (names, slang) only count if a dictionary stem backs them
-const solid = (w) => webList.has(w) || lower.has(w) || strip(w);
+const CAPS = new Set(stems.filter((w) => /^[A-Z]/.test(w)).map((w) => w.toLowerCase()));
+const nameish = (w) => CAPS.has(w) && !webList.has(w);
+const solid = (w) => webList.has(w) || (lower.has(w) && !nameish(w)) || strip(w);
 // abbreviations, acronyms, clippings, interjections, informal contractions, stray proper nouns
 const ABBR = new Set('abs ads aka alt amp app asp ave bio biz bod bot cam cis cit col con cor cos def deg dev devel dis div doc emf eff gov guv hmm hon jun lac las lat lib mac mag max med meh mic mil mun pol pre rec ref reg rem rep res rev rho sec shh sim soc sri sur syn tel til twp vac var veg vol brr psst pix sou mam info pic promo prof stat tech spec tho thru gonna wanna gotta kinda sorta gimme dunno yeah nope yep yup yuk yow nah bah pah rah duh huh aah ooh oho ugh eek costa jews latinas shemale bukkake inkjet telecom schmuck gangsta wouldst wog wop gyp'.split(' '));
 // ISO 639-2 / 639-3 language codes: kept out of the grid unless clearly everyday English
@@ -44,7 +46,7 @@ const okBonus = (w) => /^[a-z]{3,7}$/.test(w) && (!BLOCK.has(w) || MILD.has(w)) 
 const bonusSet = new Set([...JSON.parse(fs.readFileSync(__dirname + '/dict.json', 'utf8')), ...all, ...MODERN].filter(okBonus));
 const broad = [...bonusSet].filter((w) => !rank.has(w));
 const DICTWORDS = [...bonusSet];
-const rare = new Set(broad.filter((w) => lower.has(w) && !BLOCK.has(w) && !ABBR.has(w) && (!CODES.has(w) || everyday.has(w))));
+const rare = new Set(broad.filter((w) => lower.has(w) && !nameish(w) && !BLOCK.has(w) && !ABBR.has(w) && (!CODES.has(w) || everyday.has(w))));
 const pool0 = new Set([...cand, ...rare]);
 const GRID = new Set([...pool0].filter((w) => !bases(w).some((b) => b.length >= 3 && pool0.has(b))));
 console.log('grid vocab', GRID.size, '(common', [...GRID].filter((w) => !rare.has(w)).length + ')');
