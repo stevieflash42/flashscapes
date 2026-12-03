@@ -63,7 +63,7 @@ const persist = () => { try { localStorage.setItem('flashscapes', JSON.stringify
 
 function load() {
   const [l, ws] = LEVELS[save.lv % LEVELS.length].split(':');
-  const p = ws.split(',').map((x) => [x.slice(0, -3), +x[x.length - 3], +x[x.length - 2], +x[x.length - 1]]);
+  const p = ws.split(',').map((x) => [x.slice(0, -3), parseInt(x[x.length - 3], 36), parseInt(x[x.length - 2], 36), +x[x.length - 1]]);
   L = { l, p, h: Math.max(...p.map((q) => q[1] + (q[3] ? q[0].length : 1))), w: Math.max(...p.map((q) => q[2] + (q[3] ? 1 : q[0].length))) };
   done = false; found = new Set(); bonusFound = new Set(); cells = {};
   $('win').style.display = 'none';
