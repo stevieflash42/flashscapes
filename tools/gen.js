@@ -1,6 +1,5 @@
-// node tools/gen.js  ->  levels.js (6000 levels, 3-7 letter wheels, words spread to minimise reuse)
+// node tools/gen.js  (vocabulary: tools/words.txt) ->  levels.js (6000 levels, 3-7 letter wheels, words spread to minimise reuse)
 const fs = require('fs');
-const dict = new Set(require('./dict.json'));
 const BLOCK = new Set('ass arse bitch bastard cock cum cunt damn dick fag fuck hell homo jizz nazi negro nigga nigger penis piss porn prick pussy rape rapist semen sex shit slut sperm tit tits turd twat vagina whore wank anal anus boob boobs butt crap dildo gay horny kike kill kills killed killer killing lesbian molest naked nude orgasm pedo retard sexy suck sucks tranny'.split(' '));
 // proper nouns: stems hunspell lists only capitalised (john, paris, ...)
 const stems = fs.readFileSync(__dirname + '/en.dic', 'utf8').split('\n').slice(1).map((l) => l.split('/')[0]);
@@ -25,30 +24,15 @@ const CODES = new Set(fs.readFileSync(__dirname + '/iso639-2.csv', 'utf8').match
 const everyday = new Set(fs.readFileSync(__dirname + '/freq.txt', 'utf8').split('\n').slice(0, 3000));
 for (const x of fs.readFileSync(__dirname + '/profanity.txt', 'utf8').split('\n')) { const w = x.trim().toLowerCase(); if (/^[a-z]{3,7}$/.test(w)) BLOCK.add(w); }
 ['cooze', 'coochie', 'spic', 'chink', 'gook', 'dyke', 'wetback', 'raghead', 'towelhead'].forEach((w) => BLOCK.add(w));
-const rank = new Map();
-const add = (words) => words.forEach((w) => { if (/^[a-z]{3,7}$/.test(w) && dict.has(w) && !BLOCK.has(w) && !ABBR.has(w) && !isProper(w) && solid(w) && !rank.has(w)) rank.set(w, rank.size); });
-// interleave both frequency lists so rank ~ commonness in either
-const A = fs.readFileSync(__dirname + '/freq.txt', 'utf8').split('\n');
-const B = fs.readFileSync(__dirname + '/freq50k.txt', 'utf8').split('\n').map((l) => l.split(' ')[0]);
-const merged = []; for (let i = 0; i < Math.max(A.length, B.length); i++) { if (i < A.length) merged.push(A[i]); if (i < B.length) merged.push(B[i]); }
-add(merged);
-const all = [...rank.keys()];
-const cand = new Set(all.filter((w) => !CODES.has(w) || everyday.has(w)));
-// plural/-s forms stay valid as bonus words (DICT) but never go in the grid when their singular is a grid candidate
+// vocabulary: tools/words.txt (scraped answer + bonus words); the bonus dictionary also keeps whatever the previous levels.js accepted
+const SITE = fs.readFileSync(__dirname + '/words.txt', 'utf8').split('\n').filter((w) => /^[a-z]{3,7}$/.test(w));
+const prev = fs.existsSync(__dirname + '/../levels.js') && fs.readFileSync(__dirname + '/../levels.js', 'utf8').match(/new Set\("([^"]*)"/);
+const DICTWORDS = [...new Set([...(prev ? prev[1].split(' ') : []), ...SITE])];
+const rare = new Set();
 const bases = (w) => /(ss|us|is)$/.test(w) ? [] : [w.endsWith('ies') && w.slice(0, -3) + 'y', w.endsWith('es') && w.slice(0, -2), w.endsWith('s') && w.slice(0, -1)].filter(Boolean);
-// bonus dictionary: the whole source dictionary (3-7 letters) minus profanity, proper nouns and bare language codes, plus a few modern words it lacks
-const MODERN = 'emoji emojis selfie selfies wifi vlog vlogs blog blogs email emails hashtag podcast podcasts tweet tweets meme memes google texting texted unfriend unfollow app apps website websites online offline login logout download upload'.split(' ');
-// mild words are fine to accept as bonus words but never go in a grid
-const MILD = new Set('hell damn kill kills killed killer killing suck sucks sucked butt ass sex sexy nude naked gay lesbian crap piss pissed'.split(' '));
-const okBonus = (w) => /^[a-z]{3,7}$/.test(w) && (!BLOCK.has(w) || MILD.has(w)) && (!isProper(w) || MODERN.includes(w)) && (!CODES.has(w) || everyday.has(w) || lower.has(w));
-const bonusSet = new Set([...JSON.parse(fs.readFileSync(__dirname + '/dict.json', 'utf8')), ...all, ...MODERN].filter(okBonus));
-const broad = [...bonusSet].filter((w) => !rank.has(w));
-const DICTWORDS = [...bonusSet];
-const rare = new Set(broad.filter((w) => lower.has(w) && !BLOCK.has(w) && !ABBR.has(w) && (!CODES.has(w) || everyday.has(w))));
-const pool0 = new Set([...cand, ...rare]);
+const pool0 = new Set(SITE.filter((w) => !BLOCK.has(w)));
 const GRID = new Set([...pool0].filter((w) => !bases(w).some((b) => b.length >= 3 && pool0.has(b))));
-console.log('grid vocab', GRID.size, '(common', [...GRID].filter((w) => !rare.has(w)).length + ')');
-console.log('dictionary', DICTWORDS.length, '(common', all.length, '+ broad', broad.length + ')');
+console.log('grid vocab', GRID.size, '; dictionary', DICTWORDS.length);
 const key = (s) => [...s].sort().join('');
 const cnt = (w) => { const c = {}; for (const ch of w) c[ch] = (c[ch] || 0) + 1; return c; };
 const fits = (w, c) => { const u = cnt(w); return Object.keys(u).every((k) => u[k] <= (c[k] || 0)); };
